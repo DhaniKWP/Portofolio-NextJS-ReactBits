@@ -165,7 +165,7 @@ const CERTIFICATES = [
     date: "20 Agustus 2022 – 20 November 2022",
     color: "from-teal-500 to-cyan-600",
     icon: "🏢",
-    image: "/assets/certificates/magang.jpeg",
+    image: "/assets/certificates/takagi.jpeg",
     placeholder: false,
     description: "Telah melaksanakan Praktik Kerja Industri (PRAKERIN) di PT. Takagi Sari Multi Utama selama 3 bulan, mulai 20 Agustus 2022 hingga 20 November 2022. Kegiatan magang ini mencakup praktik kerja nyata di lingkungan industri manufaktur di kawasan industri Jatake, Tangerang.",
   },
