@@ -159,6 +159,16 @@ const CERTIFICATES = [
     placeholder: false,
     description: "Lulus dengan predikat 'Kompeten' pada Uji Kompetensi Keahlian Teknik Komputer dan Jaringan. Telah berhasil menyelesaikan penugasan praktikum: Troubleshooting Keamanan Jaringan Pada Jaringan WAN.",
   },
+  {
+    title: "Sertifikat PRAKERIN",
+    issuer: "PT. Takagi Sari Multi Utama",
+    date: "20 Agustus 2022 – 20 November 2022",
+    color: "from-teal-500 to-cyan-600",
+    icon: "🏢",
+    image: "/assets/certificates/magang.jpeg",
+    placeholder: false,
+    description: "Telah melaksanakan Praktik Kerja Industri (PRAKERIN) di PT. Takagi Sari Multi Utama selama 3 bulan, mulai 20 Agustus 2022 hingga 20 November 2022. Kegiatan magang ini mencakup praktik kerja nyata di lingkungan industri manufaktur di kawasan industri Jatake, Tangerang.",
+  },
 ];
 
 // ─── Helper: scroll ke section ───────────────────────────────────────────────
