@@ -169,6 +169,16 @@ const CERTIFICATES = [
     placeholder: false,
     description: "Telah melaksanakan Praktik Kerja Industri (PRAKERIN) di PT. Takagi Sari Multi Utama selama 3 bulan, mulai 20 Agustus 2022 hingga 20 November 2022. Kegiatan magang ini mencakup praktik kerja nyata di lingkungan industri manufaktur di kawasan industri Jatake, Tangerang.",
   },
+  {
+    title: "Sertifikat PRAKERIN",
+    issuer: "PT. Mediatama Teknik Solusindo",
+    date: "Juli 2023 – Oktober 2023",
+    color: "from-red-500 to-orange-600",
+    icon: "🏭",
+    image: "/assets/certificates/mediatama.jpeg",
+    placeholder: false,
+    description: "Telah melaksanakan Praktik Kerja Industri (PRAKERIN) di PT. Mediatama Teknik Solusindo – Electrical Mechanical Rotating Service, Tangerang, selama 4 bulan, dari Juli 2023 hingga Oktober 2023. Dinyatakan lulus dengan hasil Sangat Baik pada bidang keahlian Teknik Komputer dan Jaringan.",
+  },
 ];
 
 // ─── Helper: scroll ke section ───────────────────────────────────────────────
