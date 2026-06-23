@@ -20,7 +20,7 @@ const PROJECTS = [
     status: "Active",
     statusColor: "bg-green-100 text-green-800 border-green-200",
     gradient: "from-teal-400 to-cyan-500",
-    image: "/assets/projects/sirtrw.png", // Isi dengan path gambar, contoh: "/assets/projects/sirtrw.jpg"
+    image: "/assets/projects/sirtrw2.png", // Isi dengan path gambar, contoh: "/assets/projects/sirtrw.jpg"
     github: "https://github.com/DhaniKWP/SIRTRW",
     live: null,
     stars: 0,
