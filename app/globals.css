@@ -1,29 +1,1174 @@
-
-@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Dunia sandbox 2D. Halaman = potongan tanah: langit, tanah, gua batu, dasar lava.
+  Inti: cokelat tanah, krem, biru langit (di canvas). Aksen: kuning untuk hal yang bisa ditekan.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --kayu: #3a2216;
+  --rongga: #26150e;
+  --tepi-gelap: #160b07;
+  --krem: #fff4dc;
+  --pasir: #e3c9a0;
+  --kuning: #ffd23f;
+  --kuning-tua: #b57a0a;
+  --tinta: #2b1a22;
+  --papan: 56px;
+  --tepi: clamp(1rem, 4vw, 3.5rem);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--papan) + 1rem);
+    -webkit-text-size-adjust: 100%;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+  body {
+    background: #4a3a42;
+    color: var(--krem);
+    font-family: var(--font-teks), system-ui, sans-serif;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.65;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-pixel), system-ui, sans-serif;
+    font-weight: 400;
+    line-height: 0.95;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: clamp(2.75rem, 6.4vw, 5rem);
+  }
+  h3 {
+    font-size: clamp(2.1rem, 3.8vw, 3rem);
+  }
+  p {
+    max-width: 62ch;
+    text-wrap: pretty;
+  }
+  a[href],
+  button,
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--kuning);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--tepi-gelap);
+  }
+  kbd {
+    font-family: var(--font-pixel), system-ui, sans-serif;
+    background: var(--krem);
+    color: var(--tinta);
+    font-size: 1.25em;
+    line-height: 1;
+    padding: 0 0.35em;
+    border-bottom: 3px solid var(--pasir);
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: "Poppins", sans-serif;}
+/* ── Kendali umum ─────────────────────────────────────────────── */
+.tombol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.35rem 1.1rem 0.6rem;
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--tinta);
+  background: var(--kuning);
+  border: 3px solid var(--tepi-gelap);
+  box-shadow: inset 0 -5px 0 var(--kuning-tua), inset 0 3px 0 #fff0ae;
+  transition: filter 0.12s, transform 0.08s;
+}
+.tombol:hover {
+  filter: brightness(1.1);
+}
+.tombol:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 -2px 0 var(--kuning-tua), inset 0 3px 0 #fff0ae;
+}
+.tombol:disabled {
+  background: #b9a68a;
+  box-shadow: none;
+}
+.tombol-kecil {
+  min-height: 44px;
+  padding-inline: 0.8rem;
+  font-size: 1.375rem;
+}
+.tombol-lebar {
+  width: 100%;
+  justify-content: space-between;
+}
+.tombol small {
+  font-size: 1.125rem;
+}
+.tautan {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.tautan:hover {
+  text-decoration-thickness: 4px;
+}
+.tautan:active {
+  opacity: 0.8;
+}
+.lewati {
+  position: fixed;
+  left: 1rem;
+  top: -5rem;
+  z-index: 50;
+  padding: 0.75rem 1rem;
+  background: var(--kuning);
+  color: var(--tinta);
+  font-weight: 700;
+}
+.lewati:focus {
+  top: 1rem;
+}
+.sprite,
+.dunia-canvas,
+.gem,
+.jalan,
+.obor,
+.piala,
+.lava,
+.hotbar img,
+.tas img {
+  image-rendering: pixelated;
+}
+.sprite {
+  display: block;
+  flex: none;
+  background-image: url(/assets/game/atlas.png);
+}
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+/* ── Papan navigasi ───────────────────────────────────────────── */
+.papan {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--papan);
+  padding-inline: clamp(0.5rem, 3vw, 2rem);
+  background: var(--kayu);
+  border-bottom: 4px solid var(--tepi-gelap);
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  font-size: 1.5rem;
+}
+.papan nav {
+  display: flex;
+}
+.papan nav a,
+.pause {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding-inline: clamp(0.4rem, 1.6vw, 1rem);
+}
+.papan nav a:hover,
+.pause:hover {
+  background: var(--krem);
+  color: var(--tinta);
+}
+.papan nav a:active,
+.pause:active {
+  background: var(--kuning);
+  color: var(--tinta);
+}
+.pause {
+  min-width: 44px;
+  justify-content: center;
+}
+.ikon-jeda {
+  width: 14px;
+  height: 16px;
+  border: solid currentColor;
+  border-width: 0 5px;
+}
+.ikon-jalan {
+  border: 8px solid transparent;
+  border-left: 13px solid currentColor;
+  border-right: 0;
+}
+@media (max-width: 520px) {
+  .pause-teks {
+    display: none;
+  }
+  .papan {
+    font-size: 1.375rem;
+  }
+}
+
+/* ── Dunia ────────────────────────────────────────────────────── */
+.dunia {
+  position: relative;
+  height: calc(100svh - var(--papan));
+  min-height: 560px;
+  overflow: hidden;
+  background: linear-gradient(#40a8e8, #beecfa 70%, #5fb98a 70%);
+}
+.dunia-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dunia-canvas:focus-visible {
+  outline-offset: -6px;
+}
+.judul {
+  position: absolute;
+  left: var(--tepi);
+  top: clamp(1rem, 3.5vh, 2.25rem);
+  max-width: min(640px, calc(100% - var(--tepi) * 2));
+  pointer-events: none;
+}
+.judul h1 {
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 0.82;
+  color: #fff;
+  --o: var(--tinta);
+  text-shadow: 3px 0 var(--o), -3px 0 var(--o), 0 3px var(--o), 0 -3px var(--o), 2px 2px var(--o), -2px 2px var(--o),
+    2px -2px var(--o), -2px -2px var(--o), 0 7px var(--o), 3px 6px var(--o), -3px 6px var(--o);
+}
+.judul p {
+  margin-top: 1.1rem;
+  max-width: 24rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--kayu);
+  border: 3px solid var(--tepi-gelap);
+  font-weight: 600;
+  line-height: 1.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .judul h1 {
+    animation: jatuh 0.7s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+  }
+}
+@keyframes jatuh {
+  from {
+    transform: translateY(-140%);
+  }
+}
+.hud {
+  position: absolute;
+  right: var(--tepi);
+  top: clamp(1rem, 3.5vh, 2.25rem);
+  display: flex;
+  gap: 0.5rem;
+}
+.hud-angka {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding-inline: 0.7rem;
+  background: var(--kayu);
+  border: 3px solid var(--tepi-gelap);
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  font-size: 1.375rem;
+  white-space: nowrap;
+}
+.gem {
+  width: 24px;
+  height: 24px;
+  background: url(/assets/game/gem.png) 0 0 / 96px 24px;
+}
+.dunia-status {
+  position: absolute;
+  inset: 45% auto auto 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: 88%;
+  padding: 1rem 1.25rem;
+  text-align: center;
+  background: var(--kayu);
+  border: 3px solid var(--tepi-gelap);
+}
+.dunia-status .tombol {
+  margin-top: 0.6rem;
+}
+.kendali {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  padding: 0 var(--tepi) 1.1rem;
+  pointer-events: none;
+}
+.kendali > * > *,
+.kendali > a {
+  pointer-events: auto;
+}
+.masuk {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  min-height: 54px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .masuk .tombol {
+    animation: muncul 0.22s cubic-bezier(0.3, 1.6, 0.6, 1);
+  }
+}
+@keyframes muncul {
+  from {
+    transform: translateY(14px) scale(0.85);
+  }
+}
+.hotbar {
+  grid-column: 2;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  background: var(--kayu);
+  border: 3px solid var(--tepi-gelap);
+}
+.hotbar button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  background: #5d3c27;
+  border: 3px solid transparent;
+}
+.hotbar button:hover {
+  background: #7a5237;
+}
+.hotbar button:active {
+  transform: scale(0.94);
+}
+.hotbar button[aria-pressed="true"] {
+  border-color: var(--kuning);
+}
+.hotbar-isi {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  padding-inline: 3px;
+  background: var(--tepi-gelap);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.kepal {
+  width: 22px;
+  height: 20px;
+  margin-bottom: 4px;
+  background: linear-gradient(90deg, transparent 23%, #b4714a 23% 27%, transparent 27% 48%, #b4714a 48% 52%, transparent 52% 73%, #b4714a 73% 77%, transparent 77%) 0 0 / 100% 11px no-repeat #f2bd92;
+  box-shadow: 0 -3px 0 var(--tinta), 0 3px 0 var(--tinta), 3px 0 0 var(--tinta), -3px 0 0 var(--tinta);
+}
+.bantuan,
+.turun {
+  grid-row: 2;
+  width: fit-content;
+  background: var(--kayu);
+  border: 3px solid var(--tepi-gelap);
+  padding: 0.45rem 0.8rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.bantuan {
+  grid-column: 1;
+}
+.turun {
+  grid-column: 3;
+  justify-self: end;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.turun:hover {
+  background: var(--krem);
+  color: var(--tinta);
+}
+.turun:active {
+  background: var(--kuning);
+}
+.sentuh {
+  display: none;
+}
+.sentuh button {
+  min-width: 62px;
+  height: 58px;
+  padding-inline: 0.7rem;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  font-size: 1.375rem;
+  background: var(--krem);
+  color: var(--tinta);
+  border: 3px solid var(--tepi-gelap);
+  box-shadow: inset 0 -5px 0 var(--pasir);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sentuh button:hover {
+  background: #fff;
+}
+.sentuh button:active {
+  background: var(--kuning);
+  box-shadow: none;
+}
+.panah {
+  border: 11px solid transparent;
+}
+.kiri {
+  border-right: 16px solid;
+  border-left: 0;
+}
+.kanan {
+  border-left: 16px solid;
+  border-right: 0;
+}
+@media (max-width: 1080px), (pointer: coarse) {
+  .bantuan,
+  .masuk kbd {
+    display: none;
+  }
+  .kendali {
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+  .hotbar {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .hotbar button {
+    width: 46px;
+    height: 46px;
+  }
+  .turun {
+    grid-column: 2;
+    align-self: center;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    padding-block: 0.65rem;
+  }
+  .sentuh {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .sentuh > div {
+    display: flex;
+    gap: 8px;
+  }
+}
+@media (max-width: 1080px) {
+  .hud {
+    position: absolute;
+    right: auto;
+    left: var(--tepi);
+    top: auto;
+  }
+  .judul {
+    position: relative;
+    left: 0;
+    margin-inline: var(--tepi);
+    max-width: 560px;
+    padding-top: 1.25rem;
+    top: 0;
+  }
+  .judul p {
+    margin-top: 0.9rem;
+  }
+  .hud {
+    position: relative;
+    margin-top: 0.6rem;
+    width: fit-content;
+  }
+}
+@media (max-width: 420px) {
+  .hud {
+    gap: 0.3rem;
+  }
+  .hud-angka,
+  .hud .tombol {
+    padding-inline: 0.5rem;
+    font-size: 1.25rem;
+  }
+  .judul p {
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .papan {
+    font-size: 1.25rem;
+  }
+  .papan nav a {
+    padding-inline: 0.3rem;
+  }
+  .sentuh > div {
+    gap: 5px;
+  }
+  .hud-angka,
+  .hud .tombol {
+    padding-inline: 0.35rem;
+  }
+  .hotbar button {
+    width: 44px;
+    height: 44px;
+  }
+  .hotbar {
+    gap: 2px;
+    padding: 3px;
+  }
+  .kendali {
+    column-gap: 0.5rem;
+  }
+  .turun {
+    padding-inline: 0.45rem;
+  }
+  .sentuh button {
+    min-width: 56px;
+    padding-inline: 0.4rem;
+    font-size: 1.25rem;
+  }
+}
+/* HP pendek: tombol Buka mengambil tempat tautan, supaya karakternya tidak tertutup */
+@media (max-height: 700px) and (max-width: 559px) {
+  .turun {
+    display: none;
+  }
+  .masuk {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+  }
+  .hotbar {
+    grid-row: 2;
+  }
+  .sentuh {
+    grid-row: 3;
+  }
+  .masuk .tombol {
+    padding-inline: 0.4rem;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+}
+/* HP dalam posisi miring: sisakan ruang untuk dunianya */
+@media (max-height: 520px) and (min-width: 560px) {
+  .dunia {
+    min-height: 280px;
+  }
+  .judul {
+    padding-top: 0.75rem;
+  }
+  .judul h1 {
+    font-size: 2rem;
+  }
+  .judul p,
+  .hotbar,
+  .turun,
+  .bantuan {
+    display: none;
+  }
+  .hud {
+    position: absolute;
+    margin: 0;
+    left: auto;
+    right: var(--tepi);
+    top: 0.6rem;
+  }
+  .masuk {
+    grid-row: 2;
+    min-height: 0;
+  }
+  .sentuh {
+    grid-row: 2;
+  }
+  .kendali {
+    gap: 0;
+  }
+}
+
+/* ── Jendela dalam game ───────────────────────────────────────── */
+.jendela,
+.lightbox {
+  margin: auto;
+  color: var(--krem);
+  background: var(--kayu);
+  border: 4px solid var(--tepi-gelap);
+}
+.jendela::backdrop,
+.lightbox::backdrop {
+  background: rgb(22 11 7 / 0.72);
+}
+.jendela {
+  width: min(680px, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.jendela-isi {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+.jendela header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.jendela h2 {
+  font-size: clamp(2.1rem, 5vw, 3rem);
+}
+.jendela img {
+  width: 100%;
+  height: auto;
+  border: 4px solid var(--tepi-gelap);
+}
+.jendela-aksi,
+.ruang-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.jendela a.tautan {
+  overflow-wrap: anywhere;
+}
+.peta {
+  display: grid;
+  gap: 0.6rem;
+}
+@media (min-width: 560px) {
+  .peta {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jendela[open],
+  .lightbox[open] {
+    animation: buka 0.26s cubic-bezier(0.3, 1.45, 0.6, 1);
+  }
+}
+@keyframes buka {
+  from {
+    transform: scale(0.82);
+  }
+}
+.lightbox {
+  width: min(1500px, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+}
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  font-size: 1.5rem;
+}
+.lightbox-view {
+  overflow: auto;
+  max-height: calc(100dvh - 6.5rem);
+}
+.lightbox-view:focus-visible {
+  outline-offset: -4px;
+}
+.lightbox-view img {
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+}
+
+/* ── Lapisan bawah tanah ──────────────────────────────────────── */
+.lapis {
+  position: relative;
+  padding: clamp(4rem, 9vw, 7.5rem) var(--tepi);
+  background-size: 192px;
+  image-rendering: pixelated;
+  overflow-x: clip;
+}
+.isi {
+  position: relative;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+.lapis-tanah {
+  background-color: #60402a;
+  background-image: url(/assets/game/wall-dirt.png);
+}
+.lapis-tanah::before,
+.lapis-batu::before,
+.lapis-dasar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48px;
+  background: url(/assets/game/block-dirt.png) 0 0 / 48px;
+  border-bottom: 5px solid var(--tepi-gelap);
+}
+.lapis-gua {
+  background: var(--rongga);
+  border-block: 5px solid var(--tepi-gelap);
+}
+.lapis-batu {
+  background-color: #3a3c42;
+  background-image: url(/assets/game/wall-stone.png);
+}
+.lapis-batu::before {
+  background-image: url(/assets/game/item-stone.png);
+}
+.lapis-dasar {
+  background-color: #4a3a42;
+  background-image: url(/assets/game/wall-bedrock.png);
+  padding-bottom: 11rem;
+}
+.lapis-dasar::before {
+  background: linear-gradient(rgb(22 11 7 / 0.75), transparent);
+  height: 120px;
+  border: 0;
+}
+.pembuka {
+  margin-top: 0.9rem;
+  font-size: 1.1875rem;
+}
+#proyek-judul,
+#juara-judul,
+.pembuka {
+  text-shadow: 0 3px 0 var(--tepi-gelap);
+}
+
+/* Ruang proyek: rongga yang digali di tanah */
+.ruang {
+  display: grid;
+  gap: clamp(1.5rem, 3.5vw, 3rem);
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
+  padding: clamp(1rem, 3vw, 2.5rem);
+  background: var(--rongga);
+  border: 6px solid var(--tepi-gelap);
+  scroll-margin-top: calc(var(--papan) + 1.5rem);
+}
+.ruang-gambar,
+.ruang-teks {
+  min-width: 0;
+}
+.ruang-teks {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+}
+.ruang-info {
+  color: var(--pasir);
+}
+.ruang-aksi {
+  margin-top: 0.5rem;
+}
+.fitur {
+  display: grid;
+  gap: 0.4rem;
+}
+.fitur li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 0.7rem;
+}
+.fitur li::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  margin-top: 0.4em;
+  background: url(/assets/game/item-grass.png) 0 0 / 16px;
+}
+.bingkai {
+  display: block;
+  width: 100%;
+  border: 12px solid #94602c;
+  border-image: url(/assets/game/block-wood.png) 4 / 12px round;
+  background: var(--tepi-gelap);
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+.bingkai img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: auto;
+}
+.bingkai:active {
+  transform: scale(0.985);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bingkai:hover {
+    transform: translateY(-6px) rotate(-0.6deg);
+  }
+}
+@media (min-width: 960px) {
+  .ruang {
+    grid-template-columns: 7fr 5fr;
+    align-items: center;
+  }
+  .ruang-nailslap {
+    grid-template-columns: 1fr;
+    margin-inline: calc(var(--tepi) * -0.5);
+  }
+  .ruang-nailslap .ruang-gambar {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+  }
+  .ruang-nailslap .ruang-gambar > :first-child {
+    grid-area: 1 / 1 / 2 / 9;
+    margin-bottom: 5rem;
+  }
+  .ruang-nailslap .ruang-gambar > :last-child {
+    grid-area: 1 / 7 / 2 / 13;
+    align-self: end;
+    z-index: 1;
+  }
+  .ruang-nailslap .ruang-teks {
+    grid-template-columns: auto 1fr 1fr;
+    column-gap: 2.5rem;
+  }
+  .ruang-nailslap .ruang-teks > * {
+    grid-column: 2;
+  }
+  .ruang-nailslap .ruang-rumah {
+    grid-area: 1 / 1 / 6 / 2;
+    align-self: start;
+  }
+  .ruang-nailslap .fitur {
+    grid-area: 1 / 3 / 6 / 4;
+    align-content: start;
+  }
+  .ruang-wijayamotor {
+    grid-template-columns: 5fr 7fr;
+  }
+  .ruang-wijayamotor .ruang-gambar {
+    order: 1;
+  }
+  .ruang-lelanginaja {
+    width: 82%;
+    margin-inline: auto;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 959px) {
+  .ruang-nailslap .ruang-gambar {
+    display: grid;
+    gap: 1rem;
+  }
+}
+
+/* Tanah yang pecah */
+.dig {
+  position: relative;
+}
+.dig-tanah {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: repeat(5, 1fr) / repeat(9, 1fr);
+  pointer-events: none;
+}
+.dig-tanah span {
+  background: url(/assets/game/block-dirt.png) 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+.lapis-batu .dig-tanah span {
+  background-image: url(/assets/game/item-stone.png);
+}
+.is-pecah span {
+  animation: pecah 0.8s cubic-bezier(0.5, 0, 0.9, 0.6) var(--tunda) both;
+}
+@keyframes pecah {
+  0% {
+    transform: none;
+  }
+  18% {
+    transform: translate(0, -8px) scale(0.94);
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--putar)) scale(0.25);
+    opacity: 0;
+  }
+}
+
+/* ── Tentang dan tas ──────────────────────────────────────────── */
+.tentang {
+  display: grid;
+  gap: 3rem;
+}
+.tentang-teks {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.tentang h3 {
+  margin-bottom: 1.1rem;
+}
+.panggung {
+  height: 108px;
+  border-bottom: 18px solid #94602c;
+  border-image: url(/assets/game/block-wood.png) 0 0 16 0 / 0 0 18px 0 round;
+  overflow: hidden;
+}
+.jalan {
+  display: block;
+  width: 72px;
+  height: 90px;
+  background: url(/assets/game/walk.png) 0 0 / 288px 90px;
+}
+@media (min-width: 960px) {
+  .tentang {
+    grid-template-columns: 5fr 6fr;
+    gap: 5rem;
+  }
+}
+.tas {
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+  background: var(--kayu);
+  border: 4px solid var(--tepi-gelap);
+}
+.tas-slot {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.tas-slot button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 96px;
+  padding: 0.5rem 0.25rem;
+  background: #5d3c27;
+  border: 3px solid var(--tepi-gelap);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.tas-slot button:hover {
+  background: #7a5237;
+}
+.tas-slot button:active {
+  background: var(--rongga);
+}
+.tas-slot button[aria-pressed="true"] {
+  border-color: var(--kuning);
+}
+.tas-info {
+  min-height: 3.4em;
+  margin-top: 1rem;
+}
+
+/* ── Juara 3 ──────────────────────────────────────────────────── */
+.juara {
+  display: grid;
+  gap: 2rem;
+  justify-items: center;
+}
+.juara > .dig {
+  width: 100%;
+  max-width: 560px;
+}
+.juara-teks {
+  display: grid;
+  gap: 0.6rem;
+}
+.piala {
+  width: 140px;
+  height: 130px;
+  margin-bottom: 0.75rem;
+  background: url(/assets/game/cup.png) 0 0 / 100% 100%;
+}
+.obor {
+  width: 64px;
+  height: 112px;
+  background: url(/assets/game/torch.png) 0 0 / 256px 112px;
+}
+.obor:last-child {
+  display: none;
+}
+@media (min-width: 960px) {
+  .juara {
+    grid-template-columns: auto 5fr 6fr auto;
+    gap: 3rem;
+    align-items: center;
+  }
+  .obor:last-child {
+    display: block;
+  }
+}
+
+/* ── Dasar ────────────────────────────────────────────────────── */
+.kontak {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(1.5rem, 5vw, 4rem);
+}
+.kontak > div {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: clamp(1.1rem, 3vw, 2rem);
+  background: var(--rongga);
+  border: 6px solid var(--tepi-gelap);
+}
+.surel {
+  width: fit-content;
+  max-width: 100%;
+  font-family: var(--font-pixel), system-ui, sans-serif;
+  font-size: clamp(1.6rem, 4.4vw, 2.75rem);
+  line-height: 1.2;
+  padding-block: 0.4rem;
+  overflow-wrap: anywhere;
+  color: var(--kuning);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
+}
+.surel:hover {
+  color: var(--krem);
+}
+.surel:active {
+  opacity: 0.8;
+}
+@media (max-width: 700px) {
+  .kontak {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.lava {
+  position: absolute;
+  inset: auto 0 0;
+  height: 96px;
+  overflow: hidden;
+}
+.lava::before {
+  content: "";
+  position: absolute;
+  inset: 0 -256px 0 0;
+  background: url(/assets/game/lava.png) 0 0 / 256px 96px repeat-x;
+}
+
+/* ── Gerak berulang. Berhenti lewat tombol Jeda atau setelan sistem ─ */
+@media (prefers-reduced-motion: no-preference) {
+  .gem {
+    animation: gem 0.7s steps(4) infinite;
+  }
+  .jalan {
+    animation: langkah 0.5s steps(4) infinite, lewat 14s linear infinite;
+  }
+  .obor {
+    animation: api 0.5s steps(4) infinite;
+  }
+  .piala {
+    animation: apung 1.8s ease-in-out infinite alternate;
+  }
+  .lava::before {
+    animation: lava 9s linear infinite;
+  }
+  .kontak-kotak {
+    transform-origin: 50% 100%;
+    animation: getar 4s ease-in-out infinite;
+  }
+}
+html[data-gerak="jeda"] *,
+html[data-gerak="jeda"] *::before {
+  animation-play-state: paused !important;
+}
+@keyframes gem {
+  to {
+    background-position-x: -96px;
+  }
+}
+@keyframes langkah {
+  to {
+    background-position-x: -288px;
+  }
+}
+@keyframes lewat {
+  0% {
+    transform: translateX(0);
+  }
+  47% {
+    transform: translateX(min(400px, 70vw));
+  }
+  50% {
+    transform: translateX(min(400px, 70vw)) scaleX(-1);
+  }
+  97% {
+    transform: translateX(0) scaleX(-1);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes api {
+  to {
+    background-position-x: -256px;
+  }
+}
+@keyframes apung {
+  to {
+    transform: translateY(-14px);
+  }
+}
+@keyframes lava {
+  to {
+    transform: translateX(-256px);
+  }
+}
+@keyframes getar {
+  0%,
+  84%,
+  100% {
+    transform: none;
+  }
+  88%,
+  94% {
+    transform: rotate(-7deg);
+  }
+  91%,
+  97% {
+    transform: rotate(7deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
